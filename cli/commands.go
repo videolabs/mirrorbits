@@ -89,13 +89,22 @@ func ParseCommands(args ...string) error {
 func readPassword() (string, error) {
 	var ret string
 
-	fmt.Print("Password: ")
-	passwd, err := term.ReadPassword(int(os.Stdin.Fd()))
-	fmt.Println()
-	if err != nil {
-		return "", fmt.Errorf("failed to read password from terminal: %w", err)
+	if term.IsTerminal(int(os.Stdin.Fd())) {
+		fmt.Print("Password: ")
+		passwd, err := term.ReadPassword(int(os.Stdin.Fd()))
+		fmt.Println()
+		if err != nil {
+			return "", fmt.Errorf("failed to read password from terminal: %w", err)
+		}
+		ret = string(passwd)
+	} else {
+		reader := bufio.NewReader(os.Stdin)
+		passwd, err := reader.ReadString('\n')
+		if err != nil {
+			return "", fmt.Errorf("failed to read password from stdin: %w", err)
+		}
+		ret = strings.TrimRight(passwd, "\r\n")
 	}
-	ret = string(passwd)
 
 	return ret, nil
 }
