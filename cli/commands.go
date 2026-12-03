@@ -65,13 +65,11 @@ func ParseCommands(args ...string) error {
 			return c.CmdHelp()
 		}
 		if len(c.creds.Password) == 0 && core.RPCAskPass {
-			fmt.Print("Password: ")
-			passwd, err := term.ReadPassword(int(os.Stdin.Fd()))
-			fmt.Println("")
+			passwd, err := readPassword()
 			if err != nil {
 				return err
 			}
-			c.creds.Password = string(passwd)
+			c.creds.Password = passwd
 		}
 		ret := method.Func.CallSlice([]reflect.Value{
 			reflect.ValueOf(c),
@@ -86,6 +84,20 @@ func ParseCommands(args ...string) error {
 		return ret.(error)
 	}
 	return c.CmdHelp()
+}
+
+func readPassword() (string, error) {
+	var ret string
+
+	fmt.Print("Password: ")
+	passwd, err := term.ReadPassword(int(os.Stdin.Fd()))
+	fmt.Println()
+	if err != nil {
+		return "", fmt.Errorf("failed to read password from terminal: %w", err)
+	}
+	ret = string(passwd)
+
+	return ret, nil
 }
 
 func (c *cli) getMethod(name string) (reflect.Method, bool) {
