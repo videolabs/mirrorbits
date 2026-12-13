@@ -169,6 +169,7 @@ func (c *cli) CmdList(args ...string) error {
 	disabled := cmd.Bool("disabled", false, "List disabled mirrors only")
 	enabled := cmd.Bool("enabled", false, "List enabled mirrors only")
 	down := cmd.Bool("down", false, "List only mirrors currently down")
+	scan := cmd.Bool("scan", false, "Print the times of the last scans (attempted and successful)")
 
 	if err := cmd.Parse(args); err != nil {
 		return nil
@@ -209,6 +210,9 @@ func (c *cli) CmdList(args ...string) error {
 	if *state == true {
 		fmt.Fprint(w, "\tSTATE\tSINCE\tREASON")
 	}
+	if *scan == true {
+		fmt.Fprint(w, "\tLAST-SCAN\tLAST-SUCCESSFUL-SCAN")
+	}
 	fmt.Fprint(w, "\n")
 
 	for _, mirror := range list.Mirrors {
@@ -228,6 +232,14 @@ func (c *cli) CmdList(args ...string) error {
 			}
 		}
 		stateSince, err := ptypes.Timestamp(mirror.StateSince)
+		if err != nil {
+			log.Fatal("list error:", err)
+		}
+		lastScanAt, err := ptypes.Timestamp(mirror.LastSync)
+		if err != nil {
+			log.Fatal("list error:", err)
+		}
+		lastSuccessfulScanAt, err := ptypes.Timestamp(mirror.LastSuccessfulSync)
 		if err != nil {
 			log.Fatal("list error:", err)
 		}
@@ -261,6 +273,11 @@ func (c *cli) CmdList(args ...string) error {
 			}
 			since := stateSince.Format(time.RFC1123)
 			fmt.Fprintf(w, "\t%s\t(%s)\t%s", status, since, reason)
+		}
+		if *scan == true {
+			lastScan := lastScanAt.Format(time.RFC1123)
+			lastSuccessfulScan := lastSuccessfulScanAt.Format(time.RFC1123)
+			fmt.Fprintf(w, "\t(%s)\t(%s)", lastScan, lastSuccessfulScan)
 		}
 		fmt.Fprint(w, "\n")
 	}
