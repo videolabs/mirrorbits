@@ -170,6 +170,7 @@ func (c *cli) CmdList(args ...string) error {
 	enabled := cmd.Bool("enabled", false, "List enabled mirrors only")
 	down := cmd.Bool("down", false, "List only mirrors currently down")
 	scan := cmd.Bool("scan", false, "Print the times of the last scans (attempted and successful)")
+	timefmt := cmd.String("timefmt", "RFC1123", "Time format, among: RFC1123, DateTime, DateOnly") 
 
 	if err := cmd.Parse(args); err != nil {
 		return nil
@@ -188,6 +189,14 @@ func (c *cli) CmdList(args ...string) error {
 	}
 
 	sort.Sort(ByDate(list.Mirrors))
+
+	timeFormat := time.RFC1123
+	switch strings.ToLower(*timefmt) {
+	case "datetime":
+		timeFormat = time.DateTime
+	case "dateonly":
+		timeFormat = time.DateOnly
+	}
 
 	w := new(tabwriter.Writer)
 	w.Init(os.Stdout, 0, 8, 1, '\t', 0)
@@ -271,12 +280,12 @@ func (c *cli) CmdList(args ...string) error {
 				status = StatusString(mirror)
 				reason = ReasonString(mirror)
 			}
-			since := stateSince.Format(time.RFC1123)
+			since := stateSince.Format(timeFormat)
 			fmt.Fprintf(w, "\t%s\t(%s)\t%s", status, since, reason)
 		}
 		if *scan == true {
-			lastScan := lastScanAt.Format(time.RFC1123)
-			lastSuccessfulScan := lastSuccessfulScanAt.Format(time.RFC1123)
+			lastScan := lastScanAt.Format(timeFormat)
+			lastSuccessfulScan := lastSuccessfulScanAt.Format(timeFormat)
 			fmt.Fprintf(w, "\t(%s)\t(%s)", lastScan, lastSuccessfulScan)
 		}
 		fmt.Fprint(w, "\n")
