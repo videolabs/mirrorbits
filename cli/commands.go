@@ -190,12 +190,14 @@ func (c *cli) CmdList(args ...string) error {
 
 	sort.Sort(ByDate(list.Mirrors))
 
+	// For Go >= 1.20: use time.DateTime and time.DateOnly
+	// For compat (below): hardcode definitions
 	timeFormat := time.RFC1123
 	switch strings.ToLower(*timefmt) {
 	case "datetime":
-		timeFormat = time.DateTime
+		timeFormat = "2006-01-02 15:04:05"
 	case "dateonly":
-		timeFormat = time.DateOnly
+		timeFormat = "2006-01-02"
 	}
 
 	w := new(tabwriter.Writer)
