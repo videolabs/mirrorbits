@@ -281,12 +281,12 @@ func (c *cli) CmdList(args ...string) error {
 				reason = ReasonString(mirror)
 			}
 			since := stateSince.Format(timeFormat)
-			fmt.Fprintf(w, "\t%s\t(%s)\t%s", status, since, reason)
+			fmt.Fprintf(w, "\t%s\t%s\t%s", status, since, reason)
 		}
 		if *scan == true {
 			lastScan := lastScanAt.Format(timeFormat)
 			lastSuccessfulScan := lastSuccessfulScanAt.Format(timeFormat)
-			fmt.Fprintf(w, "\t(%s)\t(%s)", lastScan, lastSuccessfulScan)
+			fmt.Fprintf(w, "\t%s\t%s", lastScan, lastSuccessfulScan)
 		}
 		fmt.Fprint(w, "\n")
 	}
