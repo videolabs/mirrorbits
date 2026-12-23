@@ -514,7 +514,7 @@ func (m *monitor) healthCheckDo(mirror *mirrors.Mirror, url string, file string,
 	format := "%-" + fmt.Sprintf("%d.%ds %-5s ", m.formatLongestID+4, m.formatLongestID+4, proto)
 
 	// Prepare the HTTP request
-	req, err := http.NewRequest("HEAD", strings.TrimRight(url, "/")+file, nil)
+	req, err := http.NewRequest("HEAD", utils.ConcatURL(url, file), nil)
 	req.Header.Set("User-Agent", userAgent)
 	req.Close = true
 

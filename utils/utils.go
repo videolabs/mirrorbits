@@ -6,6 +6,7 @@ package utils
 import (
 	"fmt"
 	"math"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -134,15 +135,17 @@ func Plural(value any) string {
 	return ""
 }
 
-// ConcatURL concatenate the url and path
-func ConcatURL(url, path string) string {
-	if strings.HasSuffix(url, "/") && strings.HasPrefix(path, "/") {
-		return url[:len(url)-1] + path
+// ConcatURL concatenates the base URL and the path. The path is escaped, so
+// that characters such as '#', '?' or '%' are safe to use in file names.
+func ConcatURL(baseURL, path string) string {
+	path = (&url.URL{Path: path}).EscapedPath()
+	if strings.HasSuffix(baseURL, "/") && strings.HasPrefix(path, "/") {
+		return baseURL[:len(baseURL)-1] + path
 	}
-	if !strings.HasSuffix(url, "/") && !strings.HasPrefix(path, "/") {
-		return url + "/" + path
+	if !strings.HasSuffix(baseURL, "/") && !strings.HasPrefix(path, "/") {
+		return baseURL + "/" + path
 	}
-	return url + path
+	return baseURL + path
 }
 
 // FormattedDateUTC returns the date formatted as RFC1123

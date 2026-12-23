@@ -15,6 +15,7 @@ import (
 
 	. "github.com/etix/mirrorbits/config"
 	"github.com/etix/mirrorbits/mirrors"
+	"github.com/etix/mirrorbits/utils"
 )
 
 var (
@@ -72,7 +73,7 @@ func (w *RedirectRenderer) Write(ctx *Context, results *mirrors.Results) (status
 	if len(results.MirrorList) > 0 {
 		ctx.ResponseWriter().Header().Set("Content-Type", "text/html; charset=utf-8")
 
-		path := strings.TrimPrefix(results.FileInfo.Path, "/")
+		path := results.FileInfo.Path
 
 		mh := len(results.MirrorList)
 		maxheaders := GetConfig().MaxLinkHeaders
@@ -87,12 +88,12 @@ func (w *RedirectRenderer) Write(ctx *Context, results *mirrors.Results) (status
 				if len(m.CountryFields) > 0 {
 					countryCode = strings.ToLower(m.CountryFields[0])
 				}
-				ctx.ResponseWriter().Header().Add("Link", fmt.Sprintf("<%s>; rel=duplicate; pri=%d; geo=%s", m.AbsoluteURL+path, i+1, countryCode))
+				ctx.ResponseWriter().Header().Add("Link", fmt.Sprintf("<%s>; rel=duplicate; pri=%d; geo=%s", utils.ConcatURL(m.AbsoluteURL, path), i+1, countryCode))
 			}
 		}
 
 		// Finally issue the redirect
-		http.Redirect(ctx.ResponseWriter(), ctx.Request(), results.MirrorList[0].AbsoluteURL+path, http.StatusFound)
+		http.Redirect(ctx.ResponseWriter(), ctx.Request(), utils.ConcatURL(results.MirrorList[0].AbsoluteURL, path), http.StatusFound)
 		return http.StatusFound, nil
 	}
 	// No mirror returned for this request

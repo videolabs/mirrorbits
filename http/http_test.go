@@ -18,6 +18,7 @@ import (
 
 	. "github.com/etix/mirrorbits/config"
 	"github.com/etix/mirrorbits/core"
+	"github.com/etix/mirrorbits/filesystem"
 	"github.com/etix/mirrorbits/mirrors"
 	. "github.com/etix/mirrorbits/testing"
 	"github.com/rafaeljusto/redigomock"
@@ -527,5 +528,44 @@ func TestMirrorHandler3xx(t *testing.T) {
 				ctx.MirrorCache.Clear()
 			}
 		})
+	}
+}
+
+// Test that file names are escaped in the redirection and in the Link headers
+func TestRedirectRendererEscape(t *testing.T) {
+	SetConfiguration(&Configuration{MaxLinkHeaders: 5})
+
+	tests := map[string]string{
+		testFile:            "testy.tgz",
+		"/dir/a+b~1_x:2.gz": "dir/a+b~1_x:2.gz",
+		"/with space.tgz":   "with%20space.tgz",
+		"/c#/file.tgz":      "c%23/file.tgz",
+		"/what?.txt":        "what%3F.txt",
+		"/a%20b.txt":        "a%2520b.txt",
+		"/100%.txt":         "100%25.txt",
+	}
+
+	for file, want := range tests {
+		recorder := httptest.NewRecorder()
+		ctx := NewContext(recorder, makeRequest("GET", "/", nil), Templates{})
+		results := &mirrors.Results{
+			FileInfo: filesystem.FileInfo{Path: file},
+			MirrorList: mirrors.Mirrors{
+				{AbsoluteURL: mirrorURL},
+				{AbsoluteURL: fallbackURL, CountryFields: []string{"FR"}},
+			},
+		}
+
+		if _, err := (&RedirectRenderer{}).Write(ctx, results); err != nil {
+			t.Fatal(err)
+		}
+
+		if got := recorder.Header().Get("Location"); got != mirrorURL+want {
+			t.Errorf("Location for %s: Expected %s, got %s", file, mirrorURL+want, got)
+		}
+		link := "<" + fallbackURL + want + ">; rel=duplicate; pri=1; geo=fr"
+		if got := recorder.Header().Get("Link"); got != link {
+			t.Errorf("Link for %s: Expected %s, got %s", file, link, got)
+		}
 	}
 }
