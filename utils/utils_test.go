@@ -182,6 +182,13 @@ func TestConcatURL(t *testing.T) {
 	if r := ConcatURL(part1, part2); r != result {
 		t.Fatalf("Expected %s, got %s", result, r)
 	}
+
+	part1 = "http://test.example/somedir/"
+	part2 = "/100% c#/what? 1+1~2_a:b.bin"
+	result = "http://test.example/somedir/100%25%20c%23/what%3F%201+1~2_a:b.bin"
+	if r := ConcatURL(part1, part2); r != result {
+		t.Fatalf("Expected %s, got %s", result, r)
+	}
 }
 
 func TestTimeKeyCoverage(t *testing.T) {
