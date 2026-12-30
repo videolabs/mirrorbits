@@ -25,32 +25,32 @@ import (
 var (
 	log     = logging.MustGetLogger("main")
 	rlogger runtimeLogger
-	dlogger downloadsLogger
+	alogger accessLogger
 )
 
 type runtimeLogger struct {
 	f *os.File
 }
 
-type downloadsLogger struct {
+type accessLogger struct {
 	sync.RWMutex
 	l *stdlog.Logger
 	f io.WriteCloser
 }
 
-func (d *downloadsLogger) Close() {
-	if d.f != nil {
-		d.f.Close()
-		d.f = nil
+func (a *accessLogger) Close() {
+	if a.f != nil {
+		a.f.Close()
+		a.f = nil
 	}
-	d.l = nil
+	a.l = nil
 }
 
 // ReloadLogs will reopen the logs to allow rotations
 func ReloadLogs() {
 	ReloadRuntimeLogs()
 	if core.Daemon {
-		ReloadDownloadLogs()
+		ReloadAccessLogs()
 	}
 }
 
@@ -169,8 +169,8 @@ func openLogFile(logfile string) (*os.File, bool, error) {
 	return f, newfile, nil
 }
 
-func setDownloadLogWriter(writer io.Writer, createHeader bool) {
-	dlogger.l = stdlog.New(writer, "", stdlog.Ldate|stdlog.Lmicroseconds)
+func setAccessLogWriter(writer io.Writer, createHeader bool) {
+	alogger.l = stdlog.New(writer, "", stdlog.Ldate|stdlog.Lmicroseconds)
 
 	if createHeader {
 		var buf bytes.Buffer
@@ -182,12 +182,12 @@ func setDownloadLogWriter(writer io.Writer, createHeader bool) {
 	}
 }
 
-// ReloadDownloadLogs reopens the download logs for writing
-func ReloadDownloadLogs() {
-	dlogger.Lock()
-	defer dlogger.Unlock()
+// ReloadAccessLogs reopens the access logs for writing
+func ReloadAccessLogs() {
+	alogger.Lock()
+	defer alogger.Unlock()
 
-	dlogger.Close()
+	alogger.Close()
 
 	logfile := accessLogFile()
 	if logfile == "" {
@@ -200,15 +200,15 @@ func ReloadDownloadLogs() {
 		return
 	}
 
-	setDownloadLogWriter(f, createHeader)
+	setAccessLogWriter(f, createHeader)
 }
 
-// LogDownload writes a download result to the logs
-func LogDownload(typ string, method string, statuscode int, p *mirrors.Results, err error) {
-	dlogger.RLock()
-	defer dlogger.RUnlock()
+// LogAccess writes a access result to the logs
+func LogAccess(typ string, method string, statuscode int, p *mirrors.Results, err error) {
+	alogger.RLock()
+	defer alogger.RUnlock()
 
-	if dlogger.l == nil {
+	if alogger.l == nil {
 		// Logs are disabled
 		return
 	}
@@ -253,5 +253,5 @@ func LogDownload(typ string, method string, statuscode int, p *mirrors.Results, 
 		line += fmt.Sprintf(" error:%s", errstr)
 	}
 
-	dlogger.l.Print(line)
+	alogger.l.Print(line)
 }

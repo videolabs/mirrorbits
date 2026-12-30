@@ -34,22 +34,22 @@ func (c *CloseTester) Close() error {
 	return nil
 }
 
-func TestDownloadsLogger_Close(t *testing.T) {
+func TestAccessLogger_Close(t *testing.T) {
 	f := &CloseTester{}
 
-	dlogger.f = f
+	alogger.f = f
 
 	if f.closed == true {
 		t.Fatalf("Precondition failed")
 	}
 
-	dlogger.Close()
+	alogger.Close()
 
 	if f.closed == false {
 		t.Fatalf("Should be closed")
 	}
 
-	if dlogger.l != nil || dlogger.f != nil {
+	if alogger.l != nil || alogger.f != nil {
 		t.Fatalf("Should be nil")
 	}
 }
@@ -185,16 +185,16 @@ func TestOpenLogFile(t *testing.T) {
 	f.Close()
 }
 
-func TestSetDownloadLogWriter(t *testing.T) {
-	if dlogger.l != nil || dlogger.f != nil {
+func TestSetAccessLogWriter(t *testing.T) {
+	if alogger.l != nil || alogger.f != nil {
 		t.Fatalf("Precondition failed")
 	}
 
 	var buf bytes.Buffer
 
-	setDownloadLogWriter(&buf, true)
+	setAccessLogWriter(&buf, true)
 
-	if dlogger.l == nil {
+	if alogger.l == nil {
 		t.Fatalf("Logger not created")
 	}
 
@@ -210,14 +210,14 @@ func TestSetDownloadLogWriter(t *testing.T) {
 
 	/* */
 
-	setDownloadLogWriter(&buf, false)
+	setAccessLogWriter(&buf, false)
 
 	if buf.Len() != 0 {
 		t.Fatalf("Expected no content")
 	}
 }
 
-func TestReloadDownloadLogs(t *testing.T) {
+func TestReloadAccessLogs(t *testing.T) {
 	// Not implemented because of GetConfig()
 	// TODO need abstraction for GetConfig()
 }
@@ -232,24 +232,24 @@ func TestReloadDownloadLogs(t *testing.T) {
 //	Fallback     bool    `json:",omitempty"`
 //}
 
-func TestLogDownload(t *testing.T) {
+func TestLogAccess(t *testing.T) {
 	var buf bytes.Buffer
 
-	dlogger.Close()
+	alogger.Close()
 
 	// The next line isn't supposed to crash.
-	LogDownload("", "GET", 500, nil, nil)
+	LogAccess("", "GET", 500, nil, nil)
 
-	setDownloadLogWriter(&buf, true)
+	setAccessLogWriter(&buf, true)
 
 	buf.Reset()
 
 	// The next few lines arent't supposed to crash.
-	LogDownload("", "GET", 200, nil, nil)
-	LogDownload("", "GET", 302, nil, nil)
-	LogDownload("", "GET", 404, nil, nil)
-	LogDownload("", "GET", 500, nil, nil)
-	LogDownload("", "GET", 501, nil, nil)
+	LogAccess("", "GET", 200, nil, nil)
+	LogAccess("", "GET", 302, nil, nil)
+	LogAccess("", "GET", 404, nil, nil)
+	LogAccess("", "GET", 500, nil, nil)
+	LogAccess("", "GET", 501, nil, nil)
 
 	if c := strings.Count(buf.String(), "\n"); c != 5 {
 		t.Fatalf("Invalid number of lines, got %d, expected 5", c)
@@ -282,7 +282,7 @@ func TestLogDownload(t *testing.T) {
 		Fallback: true,
 	}
 
-	LogDownload("JSON", "GET", 200, p, nil)
+	LogAccess("JSON", "GET", 200, p, nil)
 
 	expected := "JSON 200 GET \"/test/file.tgz\" ip:192.168.0.1 mirror:m1 fallback:true sameasn:444 distance:99.00km countries:FR,UK,DE\n"
 	if !strings.HasSuffix(buf.String(), expected) {
@@ -299,7 +299,7 @@ func TestLogDownload(t *testing.T) {
 		IP: "192.168.0.1",
 	}
 
-	LogDownload("JSON", "GET", 404, p, nil)
+	LogAccess("JSON", "GET", 404, p, nil)
 
 	expected = "JSON 404 GET \"/test/file.tgz\" ip:192.168.0.1\n"
 	if !strings.HasSuffix(buf.String(), expected) {
@@ -322,7 +322,7 @@ func TestLogDownload(t *testing.T) {
 		},
 	}
 
-	LogDownload("JSON", "GET", 500, p, errors.New("test error"))
+	LogAccess("JSON", "GET", 500, p, errors.New("test error"))
 
 	expected = "JSON 500 GET \"\" ip: mirror:m1 error:test error\n"
 	if !strings.HasSuffix(buf.String(), expected) {
@@ -339,7 +339,7 @@ func TestLogDownload(t *testing.T) {
 		IP: "192.168.0.1",
 	}
 
-	LogDownload("JSON", "GET", 501, p, errors.New("test error"))
+	LogAccess("JSON", "GET", 501, p, errors.New("test error"))
 
 	expected = "JSON 501 GET \"/test/file.tgz\" ip:192.168.0.1 error:test error\n"
 	if !strings.HasSuffix(buf.String(), expected) {
@@ -356,7 +356,7 @@ func TestLogDownload(t *testing.T) {
 		IP: "192.168.0.1",
 	}
 
-	LogDownload("JSON", "GET", 404, p, nil)
+	LogAccess("JSON", "GET", 404, p, nil)
 
 	expected = "JSON 404 GET \"/test/%s/hacked\" ip:192.168.0.1\n"
 	if !strings.HasSuffix(buf.String(), expected) {
@@ -415,7 +415,7 @@ func TestLogFilePaths(t *testing.T) {
 	defer func() {
 		SetConfiguration(nil)
 		ReloadRuntimeLogs()
-		ReloadDownloadLogs()
+		ReloadAccessLogs()
 	}()
 
 	tests := map[string]struct {
@@ -485,7 +485,7 @@ func TestLogFilePaths(t *testing.T) {
 				RuntimeLog: test.runtimeLog,
 			})
 			ReloadRuntimeLogs()
-			ReloadDownloadLogs()
+			ReloadAccessLogs()
 
 			// Test runtime log
 			if test.expectedRuntimeFilename == "" && rlogger.f != os.Stderr {
@@ -507,11 +507,11 @@ func TestLogFilePaths(t *testing.T) {
 			}
 
 			// Test access log
-			if test.expectedAccessFilename == "" && dlogger.l != nil {
+			if test.expectedAccessFilename == "" && alogger.l != nil {
 				t.Fatal("The access log is expected to be disabled")
 			}
 			if test.expectedAccessFilename != "" {
-				if dlogger.l == nil {
+				if alogger.l == nil {
 					t.Fatal("The access log is expected to be enabled")
 				}
 				if _, err := os.Stat(test.expectedAccessFilename); err != nil {
