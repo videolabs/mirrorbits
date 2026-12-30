@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -367,15 +368,13 @@ func TestLogDownload(t *testing.T) {
 
 func TestConfiguredLogLevel(t *testing.T) {
 	debug := core.Debug
-	runLog := core.RunLog
 	defer func() {
 		core.Debug = debug
-		core.RunLog = runLog
 		SetConfiguration(nil)
+		ReloadRuntimeLogs()
 	}()
 
 	core.Debug = false
-	core.RunLog = ""
 	SetConfiguration(nil)
 
 	if configuredLogLevel() != logging.INFO {
@@ -409,74 +408,146 @@ func TestConfiguredLogLevel(t *testing.T) {
 }
 
 func TestLogFilePaths(t *testing.T) {
-	debug := core.Debug
-	runLog := core.RunLog
+	// Test the combination of the LogDir, AccessLog and RuntimeLog options.
+	// Note that runtime logs go either to a file or to stderr, while
+	// access logs go either to a file or are disabled.
+
 	defer func() {
-		core.Debug = debug
-		core.RunLog = runLog
 		SetConfiguration(nil)
-		rlogger.f = nil
 		ReloadRuntimeLogs()
 		ReloadDownloadLogs()
 	}()
 
-	core.Debug = false
-	core.RunLog = ""
+	tests := map[string]struct {
+		logDir string
+		accessLog string
+		runtimeLog string
+		expectedRuntimeFilename string
+		expectedAccessFilename string
+	} {
+		// Defaults: runtime log goes to stderr, access log is disabled 
+		"logs_unset": {
+			logDir: "/var/log/",
+			accessLog: "",
+			runtimeLog: "",
+		},
+		// Relative names are created in LogDir
+		"relative_names": {
+			logDir: "/var/log/",
+			accessLog: "access.log",
+			runtimeLog: "runtime.log",
+			expectedAccessFilename: "/var/log/access.log",
+			expectedRuntimeFilename: "/var/log/runtime.log",
+		},
+		// Absolute paths are used as is
+		"absolute_paths": {
+			logDir: "/var/log/",
+			accessLog: "/foo/access.log",
+			runtimeLog: "/bar/runtime.log",
+			expectedAccessFilename: "/foo/access.log",
+			expectedRuntimeFilename: "/bar/runtime.log",
+		},
+		// Relative names without LogDir are ignored
+		"empty_log_dir": {
+			logDir: "",
+			accessLog: "access.log",
+			runtimeLog: "runtime.log",
+		},
+	}
+
+	for name, test := range tests {
+		testDir := t.TempDir()
+		t.Run(name, func(t *testing.T) {
+			// Prepend testdir to paths
+			if test.logDir != "" {
+				test.logDir = filepath.Join(testDir, test.logDir)
+				os.MkdirAll(test.logDir, 0755)
+			}
+			if test.accessLog != "" && strings.HasPrefix(test.accessLog, "/") {
+				test.accessLog = filepath.Join(testDir, test.accessLog)
+				os.MkdirAll(filepath.Dir(test.accessLog), 0755)
+			}
+			if test.runtimeLog != "" && strings.HasPrefix(test.runtimeLog, "/") {
+				test.runtimeLog = filepath.Join(testDir, test.runtimeLog)
+				os.MkdirAll(filepath.Dir(test.runtimeLog), 0755)
+			}
+			if test.expectedAccessFilename != "" {
+				test.expectedAccessFilename = filepath.Join(testDir, test.expectedAccessFilename)
+			}
+			if test.expectedRuntimeFilename != "" {
+				test.expectedRuntimeFilename = filepath.Join(testDir, test.expectedRuntimeFilename)
+			}
+		
+			// Configure mirrorbits
+			SetConfiguration(&Configuration{
+				LogDir: test.logDir,
+				AccessLog: test.accessLog,
+				RuntimeLog: test.runtimeLog,
+			})
+			ReloadRuntimeLogs()
+			ReloadDownloadLogs()
+
+			// Test runtime log
+			if test.expectedRuntimeFilename == "" && rlogger.f != os.Stderr {
+				t.Fatal("The runtime log is expected to go to Stderr")
+			}
+			if test.expectedRuntimeFilename != "" {
+				if rlogger.f == os.Stderr {
+					t.Fatal("The runtime log is expected to go to a file")
+				}
+				if rlogger.f.Name() != test.expectedRuntimeFilename {
+					t.Fatalf("The runtime log is expected in %s, got %s", test.expectedRuntimeFilename, rlogger.f.Name())
+				}
+				testString := "Testing42"
+				log.Error(testString)
+				buf, _ := os.ReadFile(test.expectedRuntimeFilename)
+				if !strings.Contains(string(buf), testString) {
+					t.Fatalf("The runtime log doesn't contain the string %s", testString)
+				}
+			}
+
+			// Test access log
+			if test.expectedAccessFilename == "" && dlogger.l != nil {
+				t.Fatal("The access log is expected to be disabled")
+			}
+			if test.expectedAccessFilename != "" {
+				if dlogger.l == nil {
+					t.Fatal("The access log is expected to be enabled")
+				}
+				if _, err := os.Stat(test.expectedAccessFilename); err != nil {
+					t.Fatalf("The access log is expected in %s", test.expectedAccessFilename)
+				}
+			}
+		})
+	}
+}
+			
+func TestLogFlagPrecedence(t *testing.T) {
+	// Test that the -log flag takes precedence over RuntimeLog
+
+	runLog := core.RunLog
+	defer func() {
+		core.RunLog = runLog
+		SetConfiguration(nil)
+		ReloadRuntimeLogs()
+	}()
+
 	dir := t.TempDir()
 
-	/* Relative names are created in LogDir */
-	SetConfiguration(&Configuration{LogDir: dir, LogLevel: "INFO", AccessLog: "access.log", RuntimeLog: "runtime.log"})
-	rlogger.f = nil
+	// Configure mirrorbits to log to a file, ensure it works
+	SetConfiguration(&Configuration{
+		LogDir: dir,
+		RuntimeLog: "runtime.log",
+	})
 	ReloadRuntimeLogs()
-	ReloadDownloadLogs()
-
-	if rlogger.f == os.Stderr || rlogger.f.Name() != dir+"/runtime.log" {
-		t.Fatalf("The runtime log is expected in %s/runtime.log", dir)
-	}
-	testString := "Testing42"
-	log.Error(testString)
-	buf, _ := os.ReadFile(dir + "/runtime.log")
-	if !strings.Contains(string(buf), testString) {
-		t.Fatalf("The runtime log doesn't contain the string %s", testString)
-	}
-	if dlogger.l == nil {
-		t.Fatalf("The download log is expected to be enabled")
-	}
-	if _, err := os.Stat(dir + "/access.log"); err != nil {
-		t.Fatalf("The download log is expected in %s/access.log", dir)
+	if rlogger.f.Name() != dir + "/runtime.log" {
+		t.Fatalf("The runtime log is expected in %s", dir + "/runtime.log")
 	}
 
-	/* The -log flag takes precedence over RuntimeLog */
+	// Set the -log flag and validate that it takes precedence
 	core.RunLog = dir + "/flag.log"
 	ReloadRuntimeLogs()
 	if rlogger.f.Name() != core.RunLog {
 		t.Fatalf("The runtime log is expected in %s", core.RunLog)
-	}
-	core.RunLog = ""
-
-	/* Absolute paths are used as is, even without LogDir */
-	SetConfiguration(&Configuration{LogLevel: "INFO", AccessLog: dir + "/abs.log"})
-	ReloadRuntimeLogs()
-	ReloadDownloadLogs()
-
-	if rlogger.f != os.Stderr {
-		t.Fatalf("An empty RuntimeLog is expected to log on Stderr")
-	}
-	if _, err := os.Stat(dir + "/abs.log"); err != nil || dlogger.l == nil {
-		t.Fatalf("The download log is expected in %s/abs.log", dir)
-	}
-
-	/* Relative names without LogDir disable the download log */
-	SetConfiguration(&Configuration{LogLevel: "INFO", AccessLog: "downloads.log"})
-	ReloadDownloadLogs()
-	if dlogger.l != nil {
-		t.Fatalf("The download log is expected to be disabled without LogDir")
-	}
-
-	/* An empty AccessLog disables the download log */
-	SetConfiguration(&Configuration{LogDir: dir, LogLevel: "INFO", AccessLog: ""})
-	ReloadDownloadLogs()
-	if dlogger.l != nil {
-		t.Fatalf("The download log is expected to be disabled")
 	}
 }
