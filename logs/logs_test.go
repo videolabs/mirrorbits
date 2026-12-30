@@ -417,9 +417,7 @@ func TestLogFilePaths(t *testing.T) {
 		SetConfiguration(nil)
 		rlogger.f = nil
 		ReloadRuntimeLogs()
-		dlogger.Lock()
-		dlogger.Close()
-		dlogger.Unlock()
+		ReloadDownloadLogs()
 	}()
 
 	core.Debug = false

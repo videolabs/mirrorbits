@@ -119,8 +119,8 @@ func logFilePath(name string) string {
 }
 
 // runtimeLogFile returns the file where the runtime logs are written,
-// or an empty string for stderr. The -log flag takes precedence over
-// the RuntimeLog option.
+// or an empty string if the config is not loaded yet. The -log flag
+// takes precedence over the RuntimeLog option.
 func runtimeLogFile() string {
 	if core.RunLog != "" {
 		return core.RunLog
@@ -129,6 +129,15 @@ func runtimeLogFile() string {
 		return ""
 	}
 	return logFilePath(GetConfig().RuntimeLog)
+}
+
+// accessLogFile returns the file where the access logs are written,
+// or an empty string if the config is not loaded yet.
+func accessLogFile() string {
+	if !IsConfigLoaded() {
+		return ""
+	}
+	return logFilePath(GetConfig().AccessLog)
 }
 
 // configuredLogLevel returns the log level set in the configuration,
@@ -180,7 +189,7 @@ func ReloadDownloadLogs() {
 
 	dlogger.Close()
 
-	logfile := logFilePath(GetConfig().AccessLog)
+	logfile := accessLogFile()
 	if logfile == "" {
 		return
 	}
