@@ -42,9 +42,9 @@ func defaultConfig() Configuration {
 		RedisAddress:           "127.0.0.1:6379",
 		RedisPassword:          "",
 		RedisDB:                0,
-		LogDir:                 "",
+		LogDir:                 "/var/log/mirrorbits/",
 		LogLevel:               "INFO",
-		AccessLog:              "downloads.log",
+		AccessLog:              "",
 		RuntimeLog:             "",
 		TraceFileLocation:      "",
 		GeoipDatabasePath:      "/usr/share/GeoIP/",
@@ -171,7 +171,7 @@ func ReloadConfig() error {
 		return fmt.Errorf("WeightDistributionRange must be > 0")
 	}
 	if !utils.IsInSlice(c.OutputMode, []string{"auto", "json", "redirect"}) {
-		return fmt.Errorf("Config: outputMode can only be set to 'auto', 'json' or 'redirect'")
+		return fmt.Errorf("Config: OutputMode can only be set to 'auto', 'json' or 'redirect'")
 	}
 	if _, err := logging.LogLevel(c.LogLevel); err != nil {
 		return fmt.Errorf("Config: LogLevel can only be set to 'CRITICAL', 'ERROR', 'WARNING', 'NOTICE', 'INFO' or 'DEBUG'")
